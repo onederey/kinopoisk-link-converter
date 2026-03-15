@@ -27,7 +27,7 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 				const cursor = editor.getCursor();
 				const line = editor.getLine(cursor.line);
 
-				const kinopoiskRegex = /https?:\/\/(?:www\.)?kinopoisk\.ru\/film\/(\d+)\/?(\?[^\s]*)?/g;
+				const kinopoiskRegex = /https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)\/?(\?[^\s]*)?/g;
 				const matches = [...line.matchAll(kinopoiskRegex)];
 
 				if (matches.length === 0) {
@@ -37,22 +37,23 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 
 				for (const match of matches) {
 					const fullUrl = match[0];
-					const filmId = match[1];
+					const type = match[1];
+					const id = match[2];
 
 					try {
-						const filmName = await this.getFilmName(filmId);
-						const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
-						const markdownLink = `[${filmName}](${cleanUrl})`;
+						const name = await this.getContentName(type, id);
+						const cleanUrl = `https://www.kinopoisk.ru/${type}/${id}/`;
+						const markdownLink = `[${name}](${cleanUrl})`;
 
 						const from = match.index!;
 						const startPos = { line: cursor.line, ch: from };
 						const endPos = { line: cursor.line, ch: from + fullUrl.length };
 
 						editor.replaceRange(markdownLink, startPos, endPos);
-						new Notice(`Преобразовано: ${filmName}`);
+						new Notice(`Преобразовано: ${name}`);
 					} catch (error) {
-						console.error('Failed to fetch film name:', error);
-						new Notice('Не удалось получить название фильма');
+						console.error('Failed to fetch content name:', error);
+						new Notice('Не удалось получить название');
 					}
 				}
 			},
@@ -79,30 +80,31 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 						if (!clipboardData) return false;
 
 						const text = clipboardData.getData('text/plain').trim();
-						const kinopoiskRegex = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/film\/(\d+)\/?(\?[^\s]*)?$/;
+						const kinopoiskRegex = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)\/?(\?[^\s]*)?$/;
 						const match = text.match(kinopoiskRegex);
 
 						if (match) {
 							event.preventDefault();
 							event.stopPropagation();
 
-							const filmId = match[1];
+							const type = match[1];
+							const id = match[2];
 							const editor = pluginInstance.app.workspace.activeEditor?.editor;
 
 							if (!editor) return false;
 
 							// Получаем название и сразу вставляем Markdown
-							pluginInstance.getFilmName(filmId)
-								.then(filmName => {
-									const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
-									const markdownLink = `[${filmName}](${cleanUrl})`;
+							pluginInstance.getContentName(type, id)
+								.then(name => {
+									const cleanUrl = `https://www.kinopoisk.ru/${type}/${id}/`;
+									const markdownLink = `[${name}](${cleanUrl})`;
 									editor.replaceSelection(markdownLink);
 								})
 								.catch(error => {
-									console.error('Failed to fetch film name:', error);
-									const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
+									console.error('Failed to fetch content name:', error);
+									const cleanUrl = `https://www.kinopoisk.ru/${type}/${id}/`;
 									editor.replaceSelection(cleanUrl);
-									new Notice(`Не удалось найти название фильма #${filmId}`);
+									new Notice(`Не удалось найти название #${id}`);
 								});
 
 							return true;
@@ -135,9 +137,11 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 		await this.saveData(this.settings);
 	}
 
-	async getFilmName(filmId: string): Promise<string> {
+	async getContentName(type: string, id: string): Promise<string> {
+		// Для сериалов используем тот же endpoint /films/, т.к. API kinopoiskapiunofficial
+		// не различает фильмы и сериалы в v2.2 API
 		const response = await requestUrl({
-			url: `https://kinopoiskapiunofficial.tech/api/v2.2/films/${filmId}`,
+			url: `https://kinopoiskapiunofficial.tech/api/v2.2/films/${id}`,
 			method: 'GET',
 			headers: {
 				'X-API-KEY': this.settings.apiKey || 'a9c6e0e0-0e0e-0e0e-0e0e-0e0e0e0e0e0e',
@@ -155,7 +159,7 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 			return data.nameOriginal;
 		}
 
-		throw new Error('Film name not found');
+		throw new Error('Content name not found');
 	}
 }
 

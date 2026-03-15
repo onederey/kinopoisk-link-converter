@@ -1,68 +1,99 @@
 import { describe, it, expect } from '@jest/globals';
 
 // Функции для тестирования (логика из main.ts)
-function extractFilmId(url: string): string | null {
-	const kinopoiskRegex = /https?:\/\/(?:www\.)?kinopoisk\.ru\/film\/(\d+)\/?(\?[^\s]*)?/;
+function extractContentId(url: string): { type: string | null; id: string | null } {
+	const kinopoiskRegex = /https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)\/?(\?[^\s]*)?/;
 	const match = url.match(kinopoiskRegex);
-	return match ? match[1] : null;
+	return match ? { type: match[1], id: match[2] } : { type: null, id: null };
 }
 
-function cleanUrl(filmId: string): string {
-	return `https://www.kinopoisk.ru/film/${filmId}/`;
+function cleanUrl(type: string, id: string): string {
+	return `https://www.kinopoisk.ru/${type}/${id}/`;
 }
 
-function createMarkdownLink(filmName: string, url: string): string {
-	return `[${filmName}](${url})`;
+function createMarkdownLink(name: string, url: string): string {
+	return `[${name}](${url})`;
 }
 
 describe('Kinopoisk Link Converter', () => {
-	describe('extractFilmId', () => {
+	describe('extractContentId', () => {
 		it('должен извлекать ID фильма из стандартной ссылки', () => {
-			expect(extractFilmId('https://www.kinopoisk.ru/film/2407/')).toBe('2407');
+			const result = extractContentId('https://www.kinopoisk.ru/film/2407/');
+			expect(result.type).toBe('film');
+			expect(result.id).toBe('2407');
+		});
+
+		it('должен извлекать ID сериала из ссылки', () => {
+			const result = extractContentId('https://www.kinopoisk.ru/series/161252/');
+			expect(result.type).toBe('series');
+			expect(result.id).toBe('161252');
 		});
 
 		it('должен извлекать ID из ссылки с UTM-метками', () => {
-			expect(extractFilmId('https://www.kinopoisk.ru/film/2407/?utm_referrer=www.google.com')).toBe('2407');
+			const result = extractContentId('https://www.kinopoisk.ru/film/2407/?utm_referrer=www.google.com');
+			expect(result.type).toBe('film');
+			expect(result.id).toBe('2407');
 		});
 
 		it('должен извлекать ID из ссылки с несколькими параметрами', () => {
-			expect(extractFilmId('https://www.kinopoisk.ru/film/12345/?utm_source=google&utm_medium=search')).toBe('12345');
+			const result = extractContentId('https://www.kinopoisk.ru/series/12345/?utm_source=google&utm_medium=search');
+			expect(result.type).toBe('series');
+			expect(result.id).toBe('12345');
 		});
 
 		it('должен работать с http протоколом', () => {
-			expect(extractFilmId('http://www.kinopoisk.ru/film/999/')).toBe('999');
+			const result = extractContentId('http://www.kinopoisk.ru/film/999/');
+			expect(result.type).toBe('film');
+			expect(result.id).toBe('999');
 		});
 
 		it('должен работать без www', () => {
-			expect(extractFilmId('https://kinopoisk.ru/film/5555/')).toBe('5555');
+			const result = extractContentId('https://kinopoisk.ru/series/5555/');
+			expect(result.type).toBe('series');
+			expect(result.id).toBe('5555');
 		});
 
 		it('должен возвращать null для невалидной ссылки', () => {
-			expect(extractFilmId('https://www.kinopoisk.ru/series/123/')).toBeNull();
-			expect(extractFilmId('https://www.google.com')).toBeNull();
-			expect(extractFilmId('not a url')).toBeNull();
+			const result1 = extractContentId('https://www.google.com');
+			expect(result1.type).toBeNull();
+			expect(result1.id).toBeNull();
+			
+			const result2 = extractContentId('not a url');
+			expect(result2.type).toBeNull();
+			expect(result2.id).toBeNull();
 		});
 
 		it('должен работать без завершающего слэша', () => {
-			expect(extractFilmId('https://www.kinopoisk.ru/film/2407')).toBe('2407');
+			const result = extractContentId('https://www.kinopoisk.ru/film/2407');
+			expect(result.type).toBe('film');
+			expect(result.id).toBe('2407');
 		});
 	});
 
 	describe('cleanUrl', () => {
-		it('должен создавать чистый URL без параметров', () => {
-			expect(cleanUrl('2407')).toBe('https://www.kinopoisk.ru/film/2407/');
+		it('должен создавать чистый URL для фильма', () => {
+			expect(cleanUrl('film', '2407')).toBe('https://www.kinopoisk.ru/film/2407/');
+		});
+
+		it('должен создавать чистый URL для сериала', () => {
+			expect(cleanUrl('series', '161252')).toBe('https://www.kinopoisk.ru/series/161252/');
 		});
 
 		it('должен работать с разными ID', () => {
-			expect(cleanUrl('12345')).toBe('https://www.kinopoisk.ru/film/12345/');
-			expect(cleanUrl('1')).toBe('https://www.kinopoisk.ru/film/1/');
+			expect(cleanUrl('film', '12345')).toBe('https://www.kinopoisk.ru/film/12345/');
+			expect(cleanUrl('series', '1')).toBe('https://www.kinopoisk.ru/series/1/');
 		});
 	});
 
 	describe('createMarkdownLink', () => {
-		it('должен создавать корректный Markdown-линк', () => {
+		it('должен создавать корректный Markdown-линк для фильма', () => {
 			expect(createMarkdownLink('Бойфренд моей мечты', 'https://www.kinopoisk.ru/film/2407/'))
 				.toBe('[Бойфренд моей мечты](https://www.kinopoisk.ru/film/2407/)');
+		});
+
+		it('должен создавать корректный Markdown-линк для сериала', () => {
+			expect(createMarkdownLink('Южный Парк', 'https://www.kinopoisk.ru/series/161252/'))
+				.toBe('[Южный Парк](https://www.kinopoisk.ru/series/161252/)');
 		});
 
 		it('должен работать с названиями на английском', () => {
@@ -72,18 +103,34 @@ describe('Kinopoisk Link Converter', () => {
 	});
 
 	describe('Интеграционный тест', () => {
-		it('должен преобразовывать ссылку с UTM-метками в Markdown-линк', () => {
+		it('должен преобразовывать ссылку на фильм с UTM-метками в Markdown-линк', () => {
 			const inputUrl = 'https://www.kinopoisk.ru/film/2407/?utm_referrer=www.google.com';
-			const filmId = extractFilmId(inputUrl);
+			const { type, id } = extractContentId(inputUrl);
 			
-			expect(filmId).toBe('2407');
+			expect(type).toBe('film');
+			expect(id).toBe('2407');
 			
-			if (filmId) {
-				const url = cleanUrl(filmId);
+			if (type && id) {
+				const url = cleanUrl(type, id);
 				const link = createMarkdownLink('Бойфренд моей мечты', url);
 				
 				expect(link).toBe('[Бойфренд моей мечты](https://www.kinopoisk.ru/film/2407/)');
 				expect(link).not.toContain('utm_referrer');
+			}
+		});
+
+		it('должен преобразовывать ссылку на сериал в Markdown-линк', () => {
+			const inputUrl = 'https://www.kinopoisk.ru/series/161252/';
+			const { type, id } = extractContentId(inputUrl);
+			
+			expect(type).toBe('series');
+			expect(id).toBe('161252');
+			
+			if (type && id) {
+				const url = cleanUrl(type, id);
+				const link = createMarkdownLink('Южный Парк', url);
+				
+				expect(link).toBe('[Южный Парк](https://www.kinopoisk.ru/series/161252/)');
 			}
 		});
 	});
