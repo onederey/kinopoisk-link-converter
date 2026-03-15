@@ -1,18 +1,15 @@
 import esbuild from 'esbuild';
-import path from 'path';
 
 const isProd = process.argv.includes('production');
 
-const config = {
+esbuild.build({
   entryPoints: ['main.ts'],
   bundle: true,
   minify: isProd,
   sourcemap: !isProd,
   target: 'es2020',
   platform: 'browser',
-  format: 'iife',
+  format: 'cjs',
   outfile: 'main.js',
   external: ['obsidian'],
-};
-
-esbuild.build(config).catch(() => process.exit(1));
+}).catch(() => process.exit(1));
