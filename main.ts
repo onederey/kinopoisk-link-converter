@@ -1,9 +1,21 @@
-import { Plugin, Editor, MarkdownView, requestUrl, Notice } from 'obsidian';
+import { Plugin, Editor, MarkdownView, requestUrl, Notice, App, PluginSettingTab, Setting } from 'obsidian';
+
+interface KinopoiskPluginSettings {
+	apiKey: string;
+}
+
+const DEFAULT_SETTINGS: KinopoiskPluginSettings = {
+	apiKey: '',
+}
 
 export default class KinopoiskLinkConverterPlugin extends Plugin {
-	private pasteHandler: (evt: ClipboardEvent) => void;
+	settings: KinopoiskPluginSettings;
 
 	async onload() {
+		await this.loadSettings();
+
+		this.addSettingTab(new KinopoiskSettingTab(this.app, this));
+
 		// Команда для ручного преобразования
 		this.addCommand({
 			id: 'convert-kinopoisk-link',
@@ -44,7 +56,7 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 		});
 
 		// Обработчик вставки
-		this.pasteHandler = (evt: ClipboardEvent) => {
+		this.registerDomEvent(window, 'paste', (evt: ClipboardEvent) => {
 			const clipboardData = evt.clipboardData;
 			if (!clipboardData) return;
 
@@ -54,71 +66,100 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 
 			if (match) {
 				evt.preventDefault();
+				evt.stopImmediatePropagation();
+				
 				const filmId = match[1];
-				const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
 				const editor = this.app.workspace.activeEditor?.editor;
-
+				
 				if (!editor) {
 					return;
 				}
 
+				// Получаем название через API
 				this.getFilmName(filmId)
 					.then(filmName => {
+						const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
 						const markdownLink = `[${filmName}](${cleanUrl})`;
 						editor.replaceSelection(markdownLink);
 					})
 					.catch(error => {
 						console.error('Failed to fetch film name:', error);
+						// Вставляем чистый URL если не удалось получить название
+						const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
 						editor.replaceSelection(cleanUrl);
+						new Notice(`Не удалось найти название фильма #${filmId}`);
 					});
 			}
-		};
-
-		// Регистрируем обработчик вставки
-		document.addEventListener('paste', this.pasteHandler);
+		});
 	}
 
-	onunload() {
-		// Очищаем обработчик при выгрузке
-		document.removeEventListener('paste', this.pasteHandler);
+	onunload() {}
+
+	async loadSettings() {
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+	}
+
+	async saveSettings() {
+		await this.saveData(this.settings);
 	}
 
 	async getFilmName(filmId: string): Promise<string> {
-		try {
-			const response = await requestUrl({
-				url: `https://www.kinopoisk.ru/film/${filmId}/`,
-				method: 'GET',
-				headers: {
-					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-					'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-					'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
-				},
-			});
+		const response = await requestUrl({
+			url: `https://kinopoiskapiunofficial.tech/api/v2.2/films/${filmId}`,
+			method: 'GET',
+			headers: {
+				'X-API-KEY': this.settings.apiKey || 'a9c6e0e0-0e0e-0e0e-0e0e-0e0e0e0e0e0e',
+				'Content-Type': 'application/json',
+			},
+		});
 
-			const parser = new DOMParser();
-			const doc = parser.parseFromString(response.text, 'text/html');
+		const data = response.json;
 
-			const titleSelectors = [
-				'h1[data-qa="title"]',
-				'[data-qa="title"]',
-				'.title',
-				'title',
-			];
-
-			for (const selector of titleSelectors) {
-				const element = doc.querySelector(selector);
-				if (element && element.textContent) {
-					const title = element.textContent.trim();
-					if (title) {
-						return title;
-					}
-				}
-			}
-
-			return `Фильм ${filmId}`;
-		} catch (error) {
-			console.error('Error fetching film name:', error);
-			throw new Error('Failed to fetch film name');
+		if (data && data.nameRu) {
+			return data.nameRu;
 		}
+
+		if (data && data.nameOriginal) {
+			return data.nameOriginal;
+		}
+
+		throw new Error('Film name not found');
+	}
+}
+
+class KinopoiskSettingTab extends PluginSettingTab {
+	plugin: KinopoiskLinkConverterPlugin;
+
+	constructor(app: App, plugin: KinopoiskLinkConverterPlugin) {
+		super(app, plugin);
+		this.plugin = plugin;
+	}
+
+	display(): void {
+		const { containerEl } = this;
+
+		containerEl.empty();
+
+		containerEl.createEl('h2', { text: 'Kinopoisk Link Converter Settings' });
+
+		containerEl.createEl('p', {
+			text: 'Получите бесплатный API ключ на:'
+		});
+
+		containerEl.createEl('a', {
+			href: 'https://kinopoiskapiunofficial.tech/',
+			text: 'kinopoiskapiunofficial.tech'
+		});
+
+		new Setting(containerEl)
+			.setName('API Key')
+			.setDesc('Вставьте ваш API ключ')
+			.addText(text => text
+				.setPlaceholder('Enter your API key')
+				.setValue(this.plugin.settings.apiKey)
+				.onChange(async (value) => {
+					this.plugin.settings.apiKey = value;
+					await this.plugin.saveSettings();
+				}));
 	}
 }
