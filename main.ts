@@ -1,4 +1,6 @@
 import { Plugin, Editor, MarkdownView, requestUrl, Notice, App, PluginSettingTab, Setting } from 'obsidian';
+import { EditorView, ViewPlugin } from '@codemirror/view';
+import { StateField, StateEffect, Transaction } from '@codemirror/state';
 
 interface KinopoiskPluginSettings {
 	apiKey: string;
@@ -10,6 +12,7 @@ const DEFAULT_SETTINGS: KinopoiskPluginSettings = {
 
 export default class KinopoiskLinkConverterPlugin extends Plugin {
 	settings: KinopoiskPluginSettings;
+	private pasteHandler: ((evt: ClipboardEvent) => void) | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -55,45 +58,74 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 			},
 		});
 
-		// Обработчик вставки
-		this.registerDomEvent(window, 'paste', (evt: ClipboardEvent) => {
-			const clipboardData = evt.clipboardData;
-			if (!clipboardData) return;
+		// Создаём CodeMirror плагин для перехвата вставки
+		const kinopoiskPastePlugin = ViewPlugin.fromClass(
+			class {
+				view: EditorView;
+				pluginInstance: KinopoiskLinkConverterPlugin;
 
-			const text = clipboardData.getData('text/plain').trim();
-			const kinopoiskRegex = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/film\/(\d+)\/?(\?[^\s]*)?$/;
-			const match = text.match(kinopoiskRegex);
-
-			if (match) {
-				evt.preventDefault();
-				evt.stopImmediatePropagation();
-				
-				const filmId = match[1];
-				const editor = this.app.workspace.activeEditor?.editor;
-				
-				if (!editor) {
-					return;
+				constructor(view: EditorView) {
+					this.view = view;
+					this.pluginInstance = kinopoiskPastePlugin.pluginInstance;
 				}
+			},
+			{
+				eventHandlers: {
+					paste: function(event: ClipboardEvent, view: EditorView) {
+						const pluginInstance = kinopoiskPastePlugin.pluginInstance;
+						if (!pluginInstance) return false;
 
-				// Получаем название через API
-				this.getFilmName(filmId)
-					.then(filmName => {
-						const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
-						const markdownLink = `[${filmName}](${cleanUrl})`;
-						editor.replaceSelection(markdownLink);
-					})
-					.catch(error => {
-						console.error('Failed to fetch film name:', error);
-						// Вставляем чистый URL если не удалось получить название
-						const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
-						editor.replaceSelection(cleanUrl);
-						new Notice(`Не удалось найти название фильма #${filmId}`);
-					});
+						const clipboardData = event.clipboardData;
+						if (!clipboardData) return false;
+
+						const text = clipboardData.getData('text/plain').trim();
+						const kinopoiskRegex = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/film\/(\d+)\/?(\?[^\s]*)?$/;
+						const match = text.match(kinopoiskRegex);
+
+						if (match) {
+							event.preventDefault();
+							event.stopPropagation();
+
+							const filmId = match[1];
+							const editor = pluginInstance.app.workspace.activeEditor?.editor;
+
+							if (!editor) return false;
+
+							// Получаем название и сразу вставляем Markdown
+							pluginInstance.getFilmName(filmId)
+								.then(filmName => {
+									const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
+									const markdownLink = `[${filmName}](${cleanUrl})`;
+									editor.replaceSelection(markdownLink);
+								})
+								.catch(error => {
+									console.error('Failed to fetch film name:', error);
+									const cleanUrl = `https://www.kinopoisk.ru/film/${filmId}/`;
+									editor.replaceSelection(cleanUrl);
+									new Notice(`Не удалось найти название фильма #${filmId}`);
+								});
+
+							return true;
+						}
+
+						return false;
+					}
+				}
 			}
-		});
+		);
+
+		// Сохраняем ссылку на экземпляр плагина
+		(kinopoiskPastePlugin as any).pluginInstance = this;
+
+		// Регистрируем расширение
+		this.registerEditorExtension(kinopoiskPastePlugin);
 	}
 
-	onunload() {}
+	onunload() {
+		if (this.pasteHandler) {
+			document.removeEventListener('paste', this.pasteHandler);
+		}
+	}
 
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());

@@ -11,5 +11,5 @@ esbuild.build({
   platform: 'browser',
   format: 'cjs',
   outfile: 'main.js',
-  external: ['obsidian'],
+  external: ['obsidian', '@codemirror/state', '@codemirror/view'],
 }).catch(() => process.exit(1));
