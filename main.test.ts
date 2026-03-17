@@ -87,8 +87,8 @@ describe('Kinopoisk Link Converter', () => {
 
 	describe('createMarkdownLink', () => {
 		it('должен создавать корректный Markdown-линк для фильма', () => {
-			expect(createMarkdownLink('Бойфренд моей мечты', 'https://www.kinopoisk.ru/film/2407/'))
-				.toBe('[Бойфренд моей мечты](https://www.kinopoisk.ru/film/2407/)');
+			expect(createMarkdownLink('Южный Парк: Большой, длинный, необрезанный', 'https://www.kinopoisk.ru/film/2407/'))
+				.toBe('[Южный Парк: Большой, длинный, необрезанный](https://www.kinopoisk.ru/film/2407/)');
 		});
 
 		it('должен создавать корректный Markdown-линк для сериала', () => {
@@ -106,15 +106,15 @@ describe('Kinopoisk Link Converter', () => {
 		it('должен преобразовывать ссылку на фильм с UTM-метками в Markdown-линк', () => {
 			const inputUrl = 'https://www.kinopoisk.ru/film/2407/?utm_referrer=www.google.com';
 			const { type, id } = extractContentId(inputUrl);
-			
+
 			expect(type).toBe('film');
 			expect(id).toBe('2407');
-			
+
 			if (type && id) {
 				const url = cleanUrl(type, id);
-				const link = createMarkdownLink('Бойфренд моей мечты', url);
-				
-				expect(link).toBe('[Бойфренд моей мечты](https://www.kinopoisk.ru/film/2407/)');
+				const link = createMarkdownLink('Южный Парк: Большой, длинный, необрезанный', url);
+
+				expect(link).toBe('[Южный Парк: Большой, длинный, необрезанный](https://www.kinopoisk.ru/film/2407/)');
 				expect(link).not.toContain('utm_referrer');
 			}
 		});
@@ -122,14 +122,14 @@ describe('Kinopoisk Link Converter', () => {
 		it('должен преобразовывать ссылку на сериал в Markdown-линк', () => {
 			const inputUrl = 'https://www.kinopoisk.ru/series/161252/';
 			const { type, id } = extractContentId(inputUrl);
-			
+
 			expect(type).toBe('series');
 			expect(id).toBe('161252');
-			
+
 			if (type && id) {
 				const url = cleanUrl(type, id);
 				const link = createMarkdownLink('Южный Парк', url);
-				
+
 				expect(link).toBe('[Южный Парк](https://www.kinopoisk.ru/series/161252/)');
 			}
 		});

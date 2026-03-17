@@ -140,11 +140,16 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 	async getContentName(type: string, id: string): Promise<string> {
 		// Для сериалов используем тот же endpoint /films/, т.к. API kinopoiskapiunofficial
 		// не различает фильмы и сериалы в v2.2 API
+		if (!this.settings.apiKey) {
+			new Notice('Ошибка: API ключ не настроен. Пожалуйста, укажите его в настройках плагина');
+			throw new Error('API key not configured');
+		}
+
 		const response = await requestUrl({
 			url: `https://kinopoiskapiunofficial.tech/api/v2.2/films/${id}`,
 			method: 'GET',
 			headers: {
-				'X-API-KEY': this.settings.apiKey || 'a9c6e0e0-0e0e-0e0e-0e0e-0e0e0e0e0e0e',
+				'X-API-KEY': this.settings.apiKey,
 				'Content-Type': 'application/json',
 			},
 		});

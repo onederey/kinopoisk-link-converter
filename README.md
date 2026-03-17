@@ -2,7 +2,7 @@
 
 Плагин автоматически преобразует ссылки на фильмы и сериалы Кинопоиска в формат Markdown:
 - **Вход:** `https://www.kinopoisk.ru/film/2407/?utm_referrer=www.google.com`
-- **Выход:** `[Бойфренд моей мечты](https://www.kinopoisk.ru/film/2407/)`
+- **Выход:** `[Южный Парк: Большой, длинный, необрезанный](https://www.kinopoisk.ru/film/2407/)`
 
 - **Вход:** `https://www.kinopoisk.ru/series/161252/`
 - **Выход:** `[Южный Парк](https://www.kinopoisk.ru/series/161252/)`

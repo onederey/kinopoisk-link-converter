@@ -2,5 +2,6 @@ node_modules/
 *.log
 .DS_Store
 *.js.map
+main.js
 kinopoisk-link-converter/
 !kinopoisk-link-converter/.gitkeep
