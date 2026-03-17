@@ -40,11 +40,6 @@ mkdir kinopoisk-link-converter
 
 copy manifest.json kinopoisk-link-converter\ >nul
 copy main.js kinopoisk-link-converter\ >nul
-copy styles.css kinopoisk-link-converter\ >nul
-
-if exist VERSION (
-    copy VERSION kinopoisk-link-converter\ >nul
-)
 
 echo.
 echo ============================================
