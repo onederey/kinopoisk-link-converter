@@ -1,6 +1,5 @@
 import { Plugin, Editor, MarkdownView, requestUrl, Notice, App, PluginSettingTab, Setting } from 'obsidian';
 import { EditorView, ViewPlugin } from '@codemirror/view';
-import { StateField, StateEffect, Transaction } from '@codemirror/state';
 
 interface KinopoiskPluginSettings {
 	apiKey: string;
@@ -31,7 +30,6 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 				const matches = [...line.matchAll(kinopoiskRegex)];
 
 				if (matches.length === 0) {
-					new Notice('Ссылка на Кинопоиск не найдена в текущей строке');
 					return;
 				}
 
