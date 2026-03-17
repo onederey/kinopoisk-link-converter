@@ -4,6 +4,6 @@
 	"version": "1.0.0",
 	"minAppVersion": "0.15.0",
 	"description": "Автоматически преобразует ссылки на фильмы Кинопоиска в формат [Название фильма](ссылка)",
-	"author": "User",
+	"author": "onederey",
 	"isDesktopOnly": false
 }
