@@ -9,6 +9,9 @@ const DEFAULT_SETTINGS: KinopoiskPluginSettings = {
 	apiKey: '',
 }
 
+const KINOPOISK_REGEX = /https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)(\/)?(\?[^\s]*)?/g;
+const KINOPOISK_REGEX_EXACT = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)(\/)?(\?[^\s]*)?$/;
+
 export default class KinopoiskLinkConverterPlugin extends Plugin {
 	settings: KinopoiskPluginSettings;
 	private pasteHandler: ((evt: ClipboardEvent) => void) | null = null;
@@ -25,9 +28,13 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 			editorCallback: async (editor: Editor, view: MarkdownView) => {
 				const cursor = editor.getCursor();
 				const line = editor.getLine(cursor.line);
+				
+				console.log('[Kinopoisk Plugin] Line content:', line);
+				console.log('[Kinopoisk Plugin] Cursor position:', cursor);
 
-				const kinopoiskRegex = /https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)\/?(\?[^\s]*)?/g;
-				const matches = [...line.matchAll(kinopoiskRegex)];
+				const matches = [...line.matchAll(KINOPOISK_REGEX)];
+				
+				console.log('[Kinopoisk Plugin] Matches found:', matches.length);
 
 				if (matches.length === 0) {
 					return;
@@ -37,9 +44,12 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 					const fullUrl = match[0];
 					const type = match[1];
 					const id = match[2];
+					
+					console.log('[Kinopoisk Plugin] Processing match:', { fullUrl, type, id });
 
 					try {
 						const name = await this.getContentName(type, id);
+						console.log('[Kinopoisk Plugin] Got content name:', name);
 						const cleanUrl = `https://www.kinopoisk.ru/${type}/${id}/`;
 						const markdownLink = `[${name}](${cleanUrl})`;
 
@@ -50,7 +60,7 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 						editor.replaceRange(markdownLink, startPos, endPos);
 						new Notice(`Преобразовано: ${name}`);
 					} catch (error) {
-						console.error('Failed to fetch content name:', error);
+						console.error('[Kinopoisk Plugin] Failed to fetch content name:', error);
 						new Notice('Не удалось получить название');
 					}
 				}
@@ -78,8 +88,7 @@ export default class KinopoiskLinkConverterPlugin extends Plugin {
 						if (!clipboardData) return false;
 
 						const text = clipboardData.getData('text/plain').trim();
-						const kinopoiskRegex = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)\/?(\?[^\s]*)?$/;
-						const match = text.match(kinopoiskRegex);
+						const match = text.match(KINOPOISK_REGEX_EXACT);
 
 						if (match) {
 							event.preventDefault();

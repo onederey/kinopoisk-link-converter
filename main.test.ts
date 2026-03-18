@@ -1,9 +1,12 @@
 import { describe, it, expect } from '@jest/globals';
 
+// Регулярное выражение должно совпадать с KINOPOISK_REGEX из main.ts
+const KINOPOISK_REGEX = /https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)(\/)?(\?[^\s]*)?/;
+const KINOPOISK_REGEX_EXACT = /^https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)(\/)?(\?[^\s]*)?$/;
+
 // Функции для тестирования (логика из main.ts)
 function extractContentId(url: string): { type: string | null; id: string | null } {
-	const kinopoiskRegex = /https?:\/\/(?:www\.)?kinopoisk\.ru\/(film|series)\/(\d+)\/?(\?[^\s]*)?/;
-	const match = url.match(kinopoiskRegex);
+	const match = url.match(KINOPOISK_REGEX);
 	return match ? { type: match[1], id: match[2] } : { type: null, id: null };
 }
 
